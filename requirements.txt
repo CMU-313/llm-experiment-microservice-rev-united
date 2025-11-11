@@ -3,3 +3,5 @@ pytest==7.4.0
 ipytest
 pytest-mock
 mock
+ollama
+
