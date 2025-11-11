@@ -4,8 +4,8 @@ from ollama import chat, ChatResponse, Client
 
 
 MODEL_NAME = "llama3.1:8b"
-OLLAMA_URL = os.getenv("OLLAMA_HOST", "http://host.docker.internal:11434")
-# OLLAMA_URL = os.getenv("OLLAMA_HOST", "localhost:11434")
+# OLLAMA_URL = os.getenv("OLLAMA_HOST", "http://host.docker.internal:11434")
+OLLAMA_URL = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 
 # Initialize the OpenAI client
 client = Client(host=OLLAMA_URL)
