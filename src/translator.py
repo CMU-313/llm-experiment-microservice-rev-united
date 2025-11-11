@@ -1,34 +1,124 @@
-def translate_content(content: str) -> tuple[bool, str]:
-    if content == "这是一条中文消息":
-        return False, "This is a Chinese message"
-    if content == "Ceci est un message en français":
-        return False, "This is a French message"
-    if content == "Esta es un mensaje en español":
-        return False, "This is a Spanish message"
-    if content == "Esta é uma mensagem em português":
-        return False, "This is a Portuguese message"
-    if content  == "これは日本語のメッセージです":
-        return False, "This is a Japanese message"
-    if content == "이것은 한국어 메시지입니다":
-        return False, "This is a Korean message"
-    if content == "Dies ist eine Nachricht auf Deutsch":
-        return False, "This is a German message"
-    if content == "Questo è un messaggio in italiano":
-        return False, "This is an Italian message"
-    if content == "Это сообщение на русском":
-        return False, "This is a Russian message"
-    if content == "هذه رسالة باللغة العربية":
-        return False, "This is an Arabic message"
-    if content == "यह हिंदी में संदेश है":
-        return False, "This is a Hindi message"
-    if content == "นี่คือข้อความภาษาไทย":
-        return False, "This is a Thai message"
-    if content == "Bu bir Türkçe mesajdır":
-        return False, "This is a Turkish message"
-    if content == "Đây là một tin nhắn bằng tiếng Việt":
-        return False, "This is a Vietnamese message"
-    if content == "Esto es un mensaje en catalán":
-        return False, "This is a Catalan message"
-    if content == "This is an English message":
-        return True, "This is an English message"
-    return True, content
+import os
+# Use Ollama library to interact with model:
+from ollama import chat, ChatResponse, Client
+
+
+MODEL_NAME = "llama3.1:8b"
+OLLAMA_URL = os.getenv("OLLAMA_HOST", "http://host.docker.internal:11434")
+# OLLAMA_URL = os.getenv("OLLAMA_HOST", "localhost:11434")
+
+# Initialize the OpenAI client
+client = Client(host=OLLAMA_URL)
+
+
+def get_language(post: str) -> str:
+    context = """\
+You are a language classifier. Detect the language of the input text and reply only with the English name of that language.
+"""
+    response = client.chat(
+        model=MODEL_NAME,
+        messages=[
+            {"role": "system", "content": context},
+            {"role": "user", "content": post}
+        ]
+    )
+    print(f'This is response.message.content: {response.message.content}')
+
+    return response.message.content
+    
+def get_translation(post: str) -> str:
+    context = """\
+  You are a translation assistant. Translate the text to English.
+  Output only the translated sentence. Do not explain or comment.
+"""
+    response = client.chat(
+        model=MODEL_NAME,
+        messages=[
+            {"role": "system", "content": context},
+            {"role": "user", "content": post}
+        ]
+    )
+
+    return response.message.content
+
+# def query_llm_robust(post: str) -> tuple[bool, str]:
+#     """
+#     Returns (is_english, text).
+#       - If English: (True, original_post)
+#       - If not English and translation looks valid: (False, translation)
+#       - On any bad/unexpected output or exception: (False, original_post)
+#     """
+#     try:
+#         print(f"Processing post: {post}")
+#         language = get_language(post)
+
+#         print(f'This is language: {language}')
+
+#         # language must be a non-empty string
+#         if not isinstance(language, str) or not language.strip():
+#             # Unexpected text or type -> treat as not English
+#             is_english = False
+#         else:
+#             is_english = language.strip().lower() == "english"
+
+#         if is_english:
+#             return True, post
+
+#         # Not English (or unknown) -> try translation
+#         translation = get_translation(post)
+
+#         if isinstance(translation, str) and translation.strip():
+#             return False, translation
+#         else:
+#             # Unexpected translation -> fallback
+#             return False, post
+
+#     except Exception:
+#         # Any exception -> be safe and keep original
+#         return False, post
+    
+def query_llm_robust(post: str) -> tuple[bool, str]:
+    """
+    Returns (is_english, text).
+      - If English: (True, original_post)
+      - If not English and translation looks valid: (False, translation)
+      - On any bad/unexpected output or exception: (False, original_post)
+    """
+    try:
+        lang_return = get_language(post)
+
+        # language must be a non-empty string
+        if not isinstance(lang_return, str) or not (lang := lang_return.strip().lower()):
+            # Unexpected text or type -> treat as not English
+            is_english = False
+        else:
+            is_english = ("enligh" in lang.split()
+                          or lang == "en"
+                          or lang.startswith("en-") )
+
+        if is_english:
+            return True, post
+
+        # Not English (or unknown) -> try translation
+        translation = get_translation(post)
+
+        # The translation is string and non-empty
+        if isinstance(translation, str) and translation.strip():
+            return False, translation
+        else:
+            # Unexpected translation -> fallback
+
+            return False, post + "(translation failed)"
+
+    except Exception:
+        # Any exception -> be safe and keep original
+        return False, post
+    
+
+    
+
+# get_translation = query_llm_robust
+translate_content = query_llm_robust
+
+# if __name__ == "__main__":
+#     print(translate_content("Bonjour tout le monde"))  # Expected: (False, "Hello everyone")

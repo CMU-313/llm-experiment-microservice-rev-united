@@ -1,2 +1,7 @@
 Flask==3.0.0
 pytest==7.4.0
+ipytest
+pytest-mock
+mock
+ollama
+
